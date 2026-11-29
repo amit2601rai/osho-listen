@@ -1,0 +1,28 @@
+# Generate the Xcode project with:  brew install xcodegen && xcodegen generate
+name: OshoListen
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  OshoListen:
+    type: application
+    platform: iOS
+    sources:
+      - path: OshoListen
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Osho Listen
+        UIBackgroundModes: [audio]          # keep streaming with the screen locked
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.osholisten   # change to your own
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        # DEVELOPMENT_TEAM: ABCDE12345   # or pick your team in Xcode > Signing & Capabilities

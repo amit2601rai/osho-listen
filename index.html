@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Osho Listen">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#5a1e14">
+<title>Osho Listen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, devotional, uncluttered: a listening room, not a store.
+   IDEA: a well-worn cassette shelf of discourses; each series a spine, the player a deck.
+   PICTURE: the live library itself, with monogram spines and a glowing deck at the bottom.
+   COLOUR and TYPE: maroon-robe ground, saffron accent, warm white; Marcellus titles, Inter body.
+   LAYOUT: sticky search, language and master filters, list, fixed player deck. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbf7f2,#1a0d0a);--panel:light-dark(#fff,#26130f);--ink:light-dark(#2a1410,#f6ece4);
+ --mute:light-dark(#7a625a,#b89e93);--line:light-dark(#ecdfd5,#3a221c);--robe:#5a1e14;--saffron:#e8731a;--saffron-ink:light-dark(#b8520a,#ff9a4a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--saffron);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:var(--robe);color:#fbeee3;padding:calc(12px + env(safe-area-inset-top)) max(4vw,14px) 12px}
+.top{display:flex;align-items:center;gap:12px;max-width:1100px;margin:0 auto}
+h1{font:400 26px/1.05 Marcellus,serif;margin:0;white-space:nowrap;cursor:pointer}
+h1 span{color:#ffb070}
+#q{flex:1;height:44px;border-radius:22px;border:0;padding:0 18px;font-size:16px;background:#fbeee3;color:#2a1410}
+.filters{display:flex;gap:8px;max-width:1100px;margin:10px auto 0;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.filters::-webkit-scrollbar{display:none}
+.chip{flex:none;height:36px;padding:0 14px;border-radius:18px;border:1px solid #8a3a2c;background:transparent;color:#fbeee3;font-size:14px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--saffron);border-color:var(--saffron);color:#2a1006;font-weight:600}
+main{max-width:1100px;margin:0 auto;padding:18px max(4vw,14px)}
+h2{font:400 30px/1.1 Marcellus,serif;margin:6px 0 4px;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:0 0 16px}
+.letter{font:400 20px Marcellus,serif;color:var(--saffron-ink);margin:22px 0 6px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:56px}
+.row:hover{border-color:var(--saffron)}
+.spine{flex:none;width:46px;height:46px;border-radius:8px;display:grid;place-items:center;font:400 17px Marcellus,serif;color:#fff;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.25);background-size:cover;background-position:center}
+.meta b{display:block;font-weight:500;line-height:1.3}
+.meta small{color:var(--mute);font-size:13px}
+.num{flex:none;width:30px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums;font-size:14px}
+.row.on{border-color:var(--saffron);box-shadow:0 0 0 1px var(--saffron)}
+.row.on b{color:var(--saffron-ink)}
+.back{background:none;border:0;color:var(--saffron-ink);padding:8px 0;min-height:44px;font-weight:600}
+.hero{display:flex;gap:16px;align-items:center;margin-bottom:14px}
+.hero .spine{width:96px;height:96px;font-size:34px;border-radius:14px}
+.btn{height:44px;padding:0 20px;border-radius:22px;border:0;background:var(--saffron);color:#2a1006;font-weight:600}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.status{padding:40px 0;text-align:center;color:var(--mute)}
+.list{display:grid;gap:6px}
+/* player deck */
+#deck{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--robe);color:#fbeee3;padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px rgba(0,0,0,.25);transform:translateY(110%);transition:transform .3s}
+#deck.show{transform:none}
+.deckin{max-width:1100px;margin:0 auto}
+.now{display:flex;align-items:center;gap:10px}
+.now .spine{width:40px;height:40px;font-size:14px}
+.now .meta{flex:1}.now .meta b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now .meta small{color:#e3c2b2;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:6px}
+.ic{width:44px;height:44px;border:0;background:none;color:#fbeee3;border-radius:22px;display:grid;place-items:center}
+.ic svg{width:24px;height:24px;fill:currentColor}
+.ic.big{width:54px;height:54px;background:var(--saffron);color:#2a1006}
+.ic.big svg{width:28px;height:28px}
+.ic:disabled{opacity:.35}
+.seek{display:flex;align-items:center;gap:8px;font-size:12px;font-variant-numeric:tabular-nums;color:#e3c2b2}
+#bar{flex:1;accent-color:var(--saffron);height:24px}
+.opts{display:flex;gap:6px}
+.opts select{height:36px;border-radius:18px;border:1px solid #8a3a2c;background:#4a170f;color:#fbeee3;padding:0 8px;font-size:13px}
+.err{color:#ffb4a0;font-size:13px;text-align:center}
+@media(max-width:600px){h1{font-size:21px}h2{font-size:25px}.hero .spine{width:76px;height:76px}.opts select{max-width:110px}}
+@media(prefers-reduced-motion:reduce){#deck{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1 id="home" title="Home">Osho <span>Listen</span></h1>
+    <input id="q" type="search" placeholder="Search series or discourse…" autocomplete="off" aria-label="Search">
+  </div>
+  <div class="filters" id="filters" role="toolbar" aria-label="Filters"></div>
+</header>
+
+<main id="main"><div class="status">Loading the library…</div></main>
+
+<div id="deck" aria-label="Player">
+  <div class="deckin">
+    <div class="now">
+      <div class="spine" id="nowArt"></div>
+      <div class="meta"><b id="nowTitle"></b><small id="nowSeries"></small></div>
+      <div class="opts">
+        <select id="rate" aria-label="Speed">
+          <option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option>
+        </select>
+        <select id="sleep" aria-label="Sleep timer">
+          <option value="">Sleep off</option><option value="15">15 min</option><option value="30">30 min</option>
+          <option value="45">45 min</option><option value="60">60 min</option><option value="90">90 min</option>
+          <option value="end">End of talk</option>
+        </select>
+      </div>
+    </div>
+    <div class="seek"><span id="cur">0:00</span><input id="bar" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="dur">0:00</span></div>
+    <div class="ctl">
+      <button class="ic" id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12 18 6v12z"/></svg></button>
+      <button class="ic" id="back15" aria-label="Back 15 seconds"><svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="16.5" font-size="7" text-anchor="middle" font-family="Inter">15</text></svg></button>
+      <button class="ic big" id="play" aria-label="Play"><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg></button>
+      <button class="ic" id="fwd30" aria-label="Forward 30 seconds"><svg viewBox="0 0 24 24"><path d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16.5" font-size="7" text-anchor="middle" font-family="Inter">30</text></svg></button>
+      <button class="ic" id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18V6l8.5 6z"/></svg></button>
+    </div>
+    <div class="err" id="err" hidden></div>
+  </div>
+</div>
+
+<script>
+{
+// ---------- data sources ----------
+// 1) A published snapshot of oshoworld's catalog (all series + MP3 URLs), served with open CORS by jsDelivr/GitHub.
+// 2) oshoworld's own API, tried for "masters" categories and series artwork (ignored if the browser blocks it).
+const SNAPSHOT = [
+  'https://cdn.jsdelivr.net/gh/nirmalveer/osho@main/catalog/oshoworld.json',
+  'https://raw.githubusercontent.com/nirmalveer/osho/main/catalog/oshoworld.json'
+];
+const LIVE = l => `https://oshoworld.com/api/audio/catalog/${l}`;
+
+const $ = id => document.getElementById(id);
+const safeDecode = s => { try { return decodeURI(s); } catch (e) { return s; } };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const key = s => String(s ?? '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g,'')
+  .replace(/[^\p{L}\p{N}\p{M}]+/gu,' ').trim();
+const toks = q => key(q).split(' ').filter(Boolean);
+const hit = (k, t) => t.length && t.every(x => k.includes(x));
+const secs = d => { if(!d) return 0; return String(d).split(':').map(Number).reduce((a,b)=>a*60+(b||0),0); };
+const fmt = s => { s = Math.max(0, Math.floor(s||0)); const h=s/3600|0, m=(s%3600)/60|0, x=s%60;
+  return h ? `${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}` : `${m}:${String(x).padStart(2,'0')}`; };
+const hue = s => { let h=0; for (const c of s) h = (h*31 + c.codePointAt(0)) % 360; return h; };
+const mono = t => key(t).split(' ').filter(w=>!['the','a','of','and','ke','ki','ka'].includes(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase() || '॰';
+const spine = (s, cls='spine') => {
+  const img = s.img ? `background-image:url('${esc(s.img)}');` : '';
+  return `<div class="${cls}" style="background-color:hsl(${hue(s.title)} 45% 34%);${img}">${s.img ? '' : esc(mono(s.title))}</div>`;
+};
+
+let series = [], byId = new Map(), masters = [], trackIndex = [];
+let lang = 'all', master = null, query = '';
+
+async function getJSON(url, ms = 20000) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, {signal: ctl.signal}); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+
+async function load() {
+  let data = null, lastErr;
+  for (const u of SNAPSHOT) { try { data = await getJSON(u, 30000); break; } catch (e) { lastErr = e; } }
+  if (!data || !Array.isArray(data.series)) {
+    $('main').innerHTML = `<div class="status">Couldn't load the library (${esc(lastErr?.message || 'no data')}).<br><br><button class="btn" id="retry">Try again</button></div>`;
+    $('retry').onclick = () => location.reload();
+    return;
+  }
+  for (const s of data.series) {
+    const seen = new Set();
+    const tracks = (s.tracks || []).filter(t => t.url && !seen.has(t.url) && seen.add(t.url))
+      .map(t => ({ id: String(t.id), title: String(t.title || 'Untitled'), url: String(t.url), n: Number(t.source_index) || 0, d: secs(t.duration) }))
+      .sort((a, b) => a.n - b.n || a.title.localeCompare(b.title));
+    if (!tracks.length) continue;
+    const o = { id: String(s.id), title: String(s.title || 'Untitled').trim(), lang: s.language === 'hindi' ? 'hindi' : 'english', tracks, img: '' };
+    o.k = key(o.title);
+    series.push(o); byId.set(o.id, o);
+  }
+  series.sort((a, b) => a.title.localeCompare(b.title, undefined, {sensitivity: 'base'}));
+  for (const s of series) for (const t of s.tracks) trackIndex.push({ t, s, k: key(t.title) });
+  if (data.discovered_at) snapshotDate = String(data.discovered_at).slice(0, 10);
+  renderFilters(); route();
+  enrich();   // best-effort, in the background
+}
+let snapshotDate = '';
+
+async function enrich() {
+  for (const l of ['english', 'hindi']) {
+    try {
+      const d = await getJSON(LIVE(l), 12000);
+      for (const s of d.series || []) {
+        const o = byId.get(String(s._id));
+        if (o && s.image && !/no_image/.test(s.image)) o.img = 'https://oshoworld.com/' + encodeURI(safeDecode(String(s.image).replace(/^\//, '')));
+      }
+      for (const m of d.masters || []) {
+        const ids = (m.series_list || []).map(x => typeof x === 'string' ? x : x?._id).filter(id => byId.has(id));
+        if (ids.length) masters.push({ id: l + m._id, title: String(m.title || '').trim(), lang: l, ids });
+      }
+    } catch (e) { /* oshoworld blocks cross-site requests: keep the snapshot only */ }
+  }
+  masters.sort((a, b) => a.title.localeCompare(b.title));
+  renderFilters(); route();
+}
+
+// ---------- filters ----------
+function renderFilters() {
+  const langs = [['all','All'],['english','English'],['hindi','हिन्दी']];
+  const ms = masters.filter(m => lang === 'all' || m.lang === lang);
+  $('filters').innerHTML =
+    langs.map(([v, t]) => `<button class="chip" data-lang="${v}" aria-pressed="${lang === v && !master}">${t}</button>`).join('') +
+    ms.map(m => `<button class="chip" data-master="${esc(m.id)}" aria-pressed="${master === m.id}">${esc(m.title)}${lang === 'all' ? ' · ' + (m.lang === 'hindi' ? 'हि' : 'En') : ''}</button>`).join('');
+}
+$('filters').onclick = e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  if (b.dataset.lang) { lang = b.dataset.lang; master = null; }
+  else master = master === b.dataset.master ? null : b.dataset.master;
+  renderFilters(); go('');
+};
+
+// ---------- views ----------
+function go(hash) { if (location.hash.slice(1) === hash) route(); else location.hash = hash; }
+window.addEventListener('hashchange', route);
+$('home').onclick = () => { query = ''; $('q').value = ''; master = null; renderFilters(); go(''); };
+
+function route() {
+  const h = location.hash.slice(1);
+  if (h.startsWith('series-') && byId.has(h.slice(7))) return renderSeries(byId.get(h.slice(7)));
+  if (query) return renderSearch();
+  renderLibrary();
+}
+
+function visibleSeries() {
+  let list = series;
+  if (master) { const m = masters.find(x => x.id === master); list = m ? m.ids.map(id => byId.get(id)).filter(Boolean) : []; }
+  else if (lang !== 'all') list = list.filter(s => s.lang === lang);
+  return list;
+}
+
+const seriesRow = s => `<button class="row" data-series="${esc(s.id)}">${spine(s)}<span class="meta"><b>${esc(s.title)}</b><small>${s.tracks.length} discourse${s.tracks.length === 1 ? '' : 's'} · ${s.lang === 'hindi' ? 'Hindi' : 'English'} · ${Math.round(s.tracks.reduce((a, t) => a + t.d, 0) / 3600)} h</small></span></button>`;
+
+function renderLibrary() {
+  const list = visibleSeries();
+  const m = masters.find(x => x.id === master);
+  const groups = new Map();
+  for (const s of list) { const c = s.title.trim()[0] || '#'; const L = /\p{L}/u.test(c) ? c.toUpperCase() : '#'; (groups.get(L) || groups.set(L, []).get(L)).push(s); }
+  const total = list.reduce((a, s) => a + s.tracks.length, 0);
+  $('main').innerHTML = `
+    <h2>${m ? esc(m.title) : lang === 'hindi' ? 'Hindi discourses' : lang === 'english' ? 'English discourses' : 'All discourses'}</h2>
+    <p class="sub">${list.length} series · ${total.toLocaleString()} discourses${snapshotDate ? ' · catalog of ' + esc(snapshotDate) : ''}</p>
+    ${[...groups].map(([L, arr]) => `<div class="letter">${esc(L)}</div><div class="grid">${arr.map(seriesRow).join('')}</div>`).join('') || '<div class="status">Nothing here.</div>'}`;
+  scrollTo(0, 0);
+}
+
+function renderSearch() {
+  const t = toks(query);
+  const inLang = s => lang === 'all' || s.lang === lang;
+  const ss = series.filter(s => inLang(s) && hit(s.k, t));
+  const ts = []; for (const x of trackIndex) { if (inLang(x.s) && hit(x.k, t)) { ts.push(x); if (ts.length >= 200) break; } }
+  $('main').innerHTML = `
+    <h2>“${esc(query)}”</h2>
+    <p class="sub">${ss.length} series · ${ts.length}${ts.length >= 200 ? '+' : ''} discourses</p>
+    ${ss.length ? `<div class="letter">Series</div><div class="grid">${ss.slice(0, 60).map(seriesRow).join('')}</div>` : ''}
+    ${ts.length ? `<div class="letter">Discourses</div><div class="list">${ts.map(x => trackRow(x.t, x.s, true)).join('')}</div>` : ''}
+    ${!ss.length && !ts.length ? '<div class="status">No matches. Try fewer words, e.g. “tao 05”.</div>' : ''}`;
+  markPlaying();
+}
+
+const trackRow = (t, s, showSeries) => `<button class="row" data-play="${esc(s.id)}|${esc(t.id)}" data-tid="${esc(t.id)}">
+  <span class="num">${t.n ? String(t.n).padStart(2, '0') : '–'}</span>
+  <span class="meta"><b>${esc(t.title)}</b><small>${showSeries ? esc(s.title) + ' · ' : ''}${t.d ? fmt(t.d) : ''}</small></span></button>`;
+
+function renderSeries(s) {
+  const total = s.tracks.reduce((a, t) => a + t.d, 0);
+  $('main').innerHTML = `
+    <button class="back" id="backBtn">‹ Back</button>
+    <div class="hero">${spine(s)}<div><h2>${esc(s.title)}</h2>
+      <p class="sub">${s.tracks.length} discourses · ${s.lang === 'hindi' ? 'Hindi' : 'English'} · ${fmt(total)}</p>
+      <button class="btn" data-play="${esc(s.id)}|${esc(s.tracks[0].id)}">▶ Play from start</button></div></div>
+    <div class="list">${s.tracks.map(t => trackRow(t, s, false)).join('')}</div>`;
+  $('backBtn').onclick = () => history.length > 1 ? history.back() : go('');
+  scrollTo(0, 0); markPlaying();
+}
+
+$('main').onclick = e => {
+  const sb = e.target.closest('[data-series]'); if (sb) return go('series-' + sb.dataset.series);
+  const pb = e.target.closest('[data-play]');
+  if (pb) { const [sid, tid] = pb.dataset.play.split('|'); const s = byId.get(sid); const i = s.tracks.findIndex(t => t.id === tid); playQueue(s, Math.max(0, i)); }
+};
+
+let qTimer;
+$('q').oninput = e => { clearTimeout(qTimer); qTimer = setTimeout(() => { query = e.target.value.trim(); if (location.hash) { history.replaceState(null, '', location.pathname); } route(); }, 180); };
+
+// ---------- player ----------
+const audio = new Audio(); audio.preload = 'auto';
+let queue = [], qi = -1, qs = null, rate = 1, sleepTimer = null, sleepAtEnd = false;
+
+function playQueue(s, i) { qs = s; queue = s.tracks; loadTrack(i); }
+function loadTrack(i) {
+  if (i < 0 || i >= queue.length) return;
+  qi = i; const t = queue[i];
+  $('err').hidden = true;
+  audio.src = t.url; audio.defaultPlaybackRate = rate;
+  audio.play().catch(() => {});
+  $('deck').classList.add('show');
+  $('nowTitle').textContent = t.title; $('nowSeries').textContent = qs.title;
+  $('nowArt').outerHTML = spine(qs, 'spine" id="nowArt');
+  $('prev').disabled = false; $('next').disabled = qi + 1 >= queue.length;
+  mediaSession(); markPlaying();
+}
+function markPlaying() {
+  const id = queue[qi]?.id;
+  document.querySelectorAll('[data-tid]').forEach(el => el.classList.toggle('on', el.dataset.tid === id));
+}
+const playing = () => !audio.paused && !audio.ended;
+function setIcon() {
+  $('playIcon').innerHTML = playing() ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
+  $('play').setAttribute('aria-label', playing() ? 'Pause' : 'Play');
+}
+const skip = d => { audio.currentTime = Math.min(Math.max(0, audio.currentTime + d), (audio.duration || 1e9) - 1); };
+const prev = () => { if (audio.currentTime > 5 || qi === 0) audio.currentTime = 0; else loadTrack(qi - 1); };
+const next = () => loadTrack(qi + 1);
+
+$('play').onclick = () => playing() ? audio.pause() : audio.play().catch(() => {});
+$('back15').onclick = () => skip(-15); $('fwd30').onclick = () => skip(30);
+$('prev').onclick = prev; $('next').onclick = next;
+$('rate').onchange = e => { rate = Number(e.target.value); audio.defaultPlaybackRate = rate; audio.playbackRate = rate; };
+$('sleep').onchange = e => {
+  clearTimeout(sleepTimer); sleepAtEnd = false; const v = e.target.value;
+  if (v === 'end') sleepAtEnd = true;
+  else if (v) sleepTimer = setTimeout(() => { audio.pause(); $('sleep').value = ''; }, Number(v) * 60000);
+};
+
+let dragging = false;
+$('bar').oninput = () => { dragging = true; $('cur').textContent = fmt($('bar').value / 1000 * (audio.duration || 0)); };
+$('bar').onchange = () => { if (audio.duration) audio.currentTime = $('bar').value / 1000 * audio.duration; dragging = false; };
+
+audio.addEventListener('loadedmetadata', () => { audio.playbackRate = rate; });
+audio.addEventListener('timeupdate', () => {
+  const d = audio.duration || queue[qi]?.d || 0;
+  if (!dragging) { $('bar').value = d ? audio.currentTime / d * 1000 : 0; $('cur').textContent = fmt(audio.currentTime); }
+  $('dur').textContent = fmt(d);
+  if ('mediaSession' in navigator && audio.duration && navigator.mediaSession.setPositionState) {
+    try { navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(audio.currentTime, audio.duration), playbackRate: audio.playbackRate }); } catch (e) {}
+  }
+});
+['play', 'pause', 'playing', 'ended'].forEach(ev => audio.addEventListener(ev, setIcon));
+audio.addEventListener('ended', () => {
+  if (sleepAtEnd) { sleepAtEnd = false; $('sleep').value = ''; return; }
+  if (qi + 1 < queue.length) next();
+});
+audio.addEventListener('error', () => { $('err').textContent = "Couldn't stream this discourse. Check your connection and try again."; $('err').hidden = false; });
+
+function mediaSession() {
+  if (!('mediaSession' in navigator)) return;
+  const t = queue[qi];
+  navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: 'Osho', album: qs.title, artwork: qs.img ? [{ src: qs.img, sizes: '512x512' }] : [] });
+  const h = { play: () => audio.play(), pause: () => audio.pause(), seekbackward: () => skip(-15), seekforward: () => skip(30),
+    previoustrack: prev, nexttrack: next, seekto: d => { audio.currentTime = d.seekTime; } };
+  for (const [a, f] of Object.entries(h)) { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,select') || !queue.length) return;
+  if (e.code === 'Space') { e.preventDefault(); $('play').click(); }
+  if (e.code === 'ArrowLeft') skip(-15);
+  if (e.code === 'ArrowRight') skip(30);
+});
+
+load();
+}
+</script>
+</body>
+</html>
