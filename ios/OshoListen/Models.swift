@@ -226,6 +226,55 @@ extension String {
     }
 }
 
+// MARK: - Natural ordering
+
+private let volumeWords: Set<String> = ["vol", "volume", "part", "pt", "bhag", "bhaag", "khand", "book",
+                                        "chapter", "adhyay", "adhyaya"]
+
+private func romanValue(_ s: String) -> Int {
+    // Canonical numerals I...XXXIX only, so ordinary words are never mistaken for numbers.
+    guard !s.isEmpty, s.range(of: "^x{0,3}(ix|iv|v?i{0,3})$", options: .regularExpression) != nil else { return 0 }
+    let values: [Character: Int] = ["i": 1, "v": 5, "x": 10]
+    let chars = Array(s)
+    var total = 0
+    for (i, ch) in chars.enumerated() {
+        let a = values[ch]!, b = i + 1 < chars.count ? values[chars[i + 1]]! : 0
+        total += a < b ? -a : a
+    }
+    return total
+}
+
+extension String {
+    /// "Geeta Darshan Vol-02" -> "geeta darshan vol 02"; "Bhag IV" -> "bhag 4".
+    var naturalSortKey: String {
+        let words = lowercased()
+            .split(whereSeparator: { !($0.isLetter || $0.isNumber) })
+            .map(String.init)
+        return words.enumerated().map { i, w in
+            if i > 0, volumeWords.contains(words[i - 1]), romanValue(w) > 0 { return String(romanValue(w)) }
+            return w
+        }.joined(separator: " ")
+    }
+
+    /// Finder-style order: numbers by value ("Vol 2" < "Vol 10"), Roman volume numbers as numbers.
+    func naturallyPrecedes(_ other: String) -> Bool {
+        naturalSortKey.localizedStandardCompare(other.naturalSortKey) == .orderedAscending
+    }
+}
+
+extension Array where Element == Track {
+    /// Trust the site's index when it is complete and unique; otherwise order by title.
+    func naturallyOrdered() -> [Track] {
+        let numbers = map(\.number)
+        let indexIsReliable = numbers.allSatisfy { $0 > 0 } && Set(numbers).count == numbers.count
+        return sorted { a, b in
+            if indexIsReliable, a.number != b.number { return a.number < b.number }
+            if a.title.naturalSortKey != b.title.naturalSortKey { return a.title.naturallyPrecedes(b.title) }
+            return a.number < b.number
+        }
+    }
+}
+
 // MARK: - Time formatting
 
 func formatTime(_ seconds: Double) -> String {

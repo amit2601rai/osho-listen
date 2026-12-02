@@ -140,6 +140,17 @@ const hit = (k, t) => t.length && t.every(x => k.includes(x));
 const secs = d => { if(!d) return 0; return String(d).split(':').map(Number).reduce((a,b)=>a*60+(b||0),0); };
 const fmt = s => { s = Math.max(0, Math.floor(s||0)); const h=s/3600|0, m=(s%3600)/60|0, x=s%60;
   return h ? `${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}` : `${m}:${String(x).padStart(2,'0')}`; };
+// Natural ordering: "Vol 2" < "Vol 10", "Part IV" == "Part 4", "Vol-2" == "Vol. 02".
+const VOLWORDS = new Set(['vol','volume','part','pt','bhag','bhaag','khand','book','chapter','adhyay','adhyaya']);
+const roman = s => { if (!s || !/^x{0,3}(ix|iv|v?i{0,3})$/.test(s)) return 0; const v = {i:1,v:5,x:10}; let n = 0;
+  for (let i = 0; i < s.length; i++) { const a = v[s[i]], b = v[s[i + 1]] || 0; n += a < b ? -a : a; } return n; };
+const sortKey = t => { const w = String(t ?? '').toLowerCase().split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
+  return w.map((x, i) => i && VOLWORDS.has(w[i - 1]) && roman(x) ? String(roman(x)) : x).join(' '); };
+const collator = new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'});
+const natCmp = (a, b) => collator.compare(sortKey(a), sortKey(b));
+// Track order: trust the site's index when it is complete and unique, otherwise fall back to the title.
+const orderTracks = ts => { const ns = ts.map(t => t.n); const ok = ns.every(n => n > 0) && new Set(ns).size === ns.length;
+  return ts.sort(ok ? (a, b) => a.n - b.n || natCmp(a.title, b.title) : (a, b) => natCmp(a.title, b.title) || a.n - b.n); };
 const hue = s => { let h=0; for (const c of s) h = (h*31 + c.codePointAt(0)) % 360; return h; };
 const mono = t => key(t).split(' ').filter(w=>!['the','a','of','and','ke','ki','ka'].includes(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase() || '॰';
 const spine = (s, cls='spine') => {
@@ -167,14 +178,14 @@ async function load() {
   for (const s of data.series) {
     const seen = new Set();
     const tracks = (s.tracks || []).filter(t => t.url && !seen.has(t.url) && seen.add(t.url))
-      .map(t => ({ id: String(t.id), title: String(t.title || 'Untitled'), url: String(t.url), n: Number(t.source_index) || 0, d: secs(t.duration) }))
-      .sort((a, b) => a.n - b.n || a.title.localeCompare(b.title));
+      .map(t => ({ id: String(t.id), title: String(t.title || 'Untitled'), url: String(t.url), n: Number(t.source_index) || 0, d: secs(t.duration) }));
+    orderTracks(tracks);
     if (!tracks.length) continue;
     const o = { id: String(s.id), title: String(s.title || 'Untitled').trim(), lang: s.language === 'hindi' ? 'hindi' : 'english', tracks, img: '' };
     o.k = key(o.title);
     series.push(o); byId.set(o.id, o);
   }
-  series.sort((a, b) => a.title.localeCompare(b.title, undefined, {sensitivity: 'base'}));
+  series.sort((a, b) => natCmp(a.title, b.title));
   for (const s of series) for (const t of s.tracks) trackIndex.push({ t, s, k: key(t.title) });
   if (data.discovered_at) snapshotDate = String(data.discovered_at).slice(0, 10);
   renderFilters(); route();
@@ -196,7 +207,7 @@ async function enrich() {
       }
     } catch (e) { /* oshoworld blocks cross-site requests: keep the snapshot only */ }
   }
-  masters.sort((a, b) => a.title.localeCompare(b.title));
+  masters.sort((a, b) => natCmp(a.title, b.title));
   renderFilters(); route();
 }
 
@@ -229,7 +240,7 @@ function route() {
 
 function visibleSeries() {
   let list = series;
-  if (master) { const m = masters.find(x => x.id === master); list = m ? m.ids.map(id => byId.get(id)).filter(Boolean) : []; }
+  if (master) { const m = masters.find(x => x.id === master); list = m ? m.ids.map(id => byId.get(id)).filter(Boolean).sort((a, b) => natCmp(a.title, b.title)) : []; }
   else if (lang !== 'all') list = list.filter(s => s.lang === lang);
   return list;
 }
