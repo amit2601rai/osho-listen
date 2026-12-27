@@ -4,6 +4,7 @@ struct SeriesView: View {
     let series: Series
     @Environment(Library.self) private var library
     @Environment(Player.self) private var player
+    @Environment(Downloads.self) private var downloads
 
     private enum Phase: Equatable { case loading, loaded, failed(String) }
 
@@ -28,12 +29,15 @@ struct SeriesView: View {
             case .loaded:
                 Section {
                     ForEach(filtered) { t in
-                        Button { play(t) } label: {
-                            TrackRow(track: t,
-                                     isCurrent: player.current?.id == t.id,
-                                     isPlaying: player.isPlaying)
+                        HStack(spacing: 4) {
+                            Button { play(t) } label: {
+                                TrackRow(track: t,
+                                         isCurrent: player.current?.id == t.id,
+                                         isPlaying: player.isPlaying)
+                            }
+                            .buttonStyle(.plain)
+                            DownloadButton(track: t, series: series)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -58,12 +62,24 @@ struct SeriesView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(series.title).font(.title3.weight(.semibold)).lineLimit(3)
                 Text(summary).font(.subheadline).foregroundStyle(.secondary)
-                Button {
-                    if let first = tracks.first { play(first) }
-                } label: {
-                    Label("Play", systemImage: "play.fill").padding(.horizontal, 8)
+                HStack(spacing: 8) {
+                    Button {
+                        if let first = tracks.first { play(first) }
+                    } label: {
+                        Label("Play", systemImage: "play.fill").padding(.horizontal, 8)
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    let remaining = tracks.filter { downloads.state($0, in: series) == .none }.count
+                    Button {
+                        downloads.downloadAll(tracks, in: series)
+                    } label: {
+                        Label(remaining == 0 && !tracks.isEmpty ? "Downloaded" : "Download all",
+                              systemImage: remaining == 0 && !tracks.isEmpty ? "checkmark.circle" : "arrow.down.circle")
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(remaining == 0)
                 }
-                .buttonStyle(.borderedProminent)
                 .disabled(tracks.isEmpty)
             }
         }

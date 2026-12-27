@@ -75,6 +75,15 @@ h2{font:400 30px/1.1 Marcellus,serif;margin:6px 0 4px;text-wrap:balance}
 .opts{display:flex;gap:6px}
 .opts select{height:36px;border-radius:18px;border:1px solid #8a3a2c;background:#4a170f;color:#fbeee3;padding:0 8px;font-size:13px}
 .err{color:#ffb4a0;font-size:13px;text-align:center}
+.trk{display:flex;gap:6px;align-items:stretch}
+.trk .row{flex:1}
+.dl{flex:none;width:52px;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--saffron-ink);text-decoration:none;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.dl:hover{border-color:var(--saffron)}
+.dl svg{width:22px;height:22px;fill:currentColor}
+.dl.busy{color:var(--ink)}.dl.done{color:light-dark(#2e7d4f,#7fd6a0)}
+#dlNow{color:#fbeee3}#dlNow.busy{font-size:11px;font-weight:600}#dlNow.done{color:#9be3b5}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(178px + env(safe-area-inset-bottom));z-index:7;width:max-content;max-width:min(92vw,520px);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-size:14px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#toast a{color:var(--saffron);font-weight:600}
 @media(max-width:600px){h1{font-size:21px}h2{font-size:25px}.hero .spine{width:76px;height:76px}.opts select{max-width:110px}}
 @media(prefers-reduced-motion:reduce){#deck{transition:none}}
 </style>
@@ -95,6 +104,7 @@ h2{font:400 30px/1.1 Marcellus,serif;margin:6px 0 4px;text-wrap:balance}
     <div class="now">
       <div class="spine" id="nowArt"></div>
       <div class="meta"><b id="nowTitle"></b><small id="nowSeries"></small></div>
+      <a class="ic" id="dlNow" href="#" target="_blank" rel="noopener" aria-label="Download this discourse" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3zM5 18h14v2H5z"/></svg></a>
       <div class="opts">
         <select id="rate" aria-label="Speed">
           <option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option>
@@ -118,6 +128,7 @@ h2{font:400 30px/1.1 Marcellus,serif;margin:6px 0 4px;text-wrap:balance}
     <div class="err" id="err" hidden></div>
   </div>
 </div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
 {
@@ -140,6 +151,17 @@ const hit = (k, t) => t.length && t.every(x => k.includes(x));
 const secs = d => { if(!d) return 0; return String(d).split(':').map(Number).reduce((a,b)=>a*60+(b||0),0); };
 const fmt = s => { s = Math.max(0, Math.floor(s||0)); const h=s/3600|0, m=(s%3600)/60|0, x=s%60;
   return h ? `${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}` : `${m}:${String(x).padStart(2,'0')}`; };
+// Natural ordering: "Vol 2" < "Vol 10", "Part IV" == "Part 4", "Vol-2" == "Vol. 02".
+const VOLWORDS = new Set(['vol','volume','part','pt','bhag','bhaag','khand','book','chapter','adhyay','adhyaya']);
+const roman = s => { if (!s || !/^x{0,3}(ix|iv|v?i{0,3})$/.test(s)) return 0; const v = {i:1,v:5,x:10}; let n = 0;
+  for (let i = 0; i < s.length; i++) { const a = v[s[i]], b = v[s[i + 1]] || 0; n += a < b ? -a : a; } return n; };
+const sortKey = t => { const w = String(t ?? '').toLowerCase().split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
+  return w.map((x, i) => i && VOLWORDS.has(w[i - 1]) && roman(x) ? String(roman(x)) : x).join(' '); };
+const collator = new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'});
+const natCmp = (a, b) => collator.compare(sortKey(a), sortKey(b));
+// Track order: trust the site's index when it is complete and unique, otherwise fall back to the title.
+const orderTracks = ts => { const ns = ts.map(t => t.n); const ok = ns.every(n => n > 0) && new Set(ns).size === ns.length;
+  return ts.sort(ok ? (a, b) => a.n - b.n || natCmp(a.title, b.title) : (a, b) => natCmp(a.title, b.title) || a.n - b.n); };
 const hue = s => { let h=0; for (const c of s) h = (h*31 + c.codePointAt(0)) % 360; return h; };
 const mono = t => key(t).split(' ').filter(w=>!['the','a','of','and','ke','ki','ka'].includes(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase() || '॰';
 const spine = (s, cls='spine') => {
@@ -167,14 +189,14 @@ async function load() {
   for (const s of data.series) {
     const seen = new Set();
     const tracks = (s.tracks || []).filter(t => t.url && !seen.has(t.url) && seen.add(t.url))
-      .map(t => ({ id: String(t.id), title: String(t.title || 'Untitled'), url: String(t.url), n: Number(t.source_index) || 0, d: secs(t.duration) }))
-      .sort((a, b) => a.n - b.n || a.title.localeCompare(b.title));
+      .map(t => ({ id: String(t.id), title: String(t.title || 'Untitled'), url: String(t.url), n: Number(t.source_index) || 0, d: secs(t.duration) }));
+    orderTracks(tracks);
     if (!tracks.length) continue;
     const o = { id: String(s.id), title: String(s.title || 'Untitled').trim(), lang: s.language === 'hindi' ? 'hindi' : 'english', tracks, img: '' };
     o.k = key(o.title);
     series.push(o); byId.set(o.id, o);
   }
-  series.sort((a, b) => a.title.localeCompare(b.title, undefined, {sensitivity: 'base'}));
+  series.sort((a, b) => natCmp(a.title, b.title));
   for (const s of series) for (const t of s.tracks) trackIndex.push({ t, s, k: key(t.title) });
   if (data.discovered_at) snapshotDate = String(data.discovered_at).slice(0, 10);
   renderFilters(); route();
@@ -196,7 +218,7 @@ async function enrich() {
       }
     } catch (e) { /* oshoworld blocks cross-site requests: keep the snapshot only */ }
   }
-  masters.sort((a, b) => a.title.localeCompare(b.title));
+  masters.sort((a, b) => natCmp(a.title, b.title));
   renderFilters(); route();
 }
 
@@ -229,7 +251,7 @@ function route() {
 
 function visibleSeries() {
   let list = series;
-  if (master) { const m = masters.find(x => x.id === master); list = m ? m.ids.map(id => byId.get(id)).filter(Boolean) : []; }
+  if (master) { const m = masters.find(x => x.id === master); list = m ? m.ids.map(id => byId.get(id)).filter(Boolean).sort((a, b) => natCmp(a.title, b.title)) : []; }
   else if (lang !== 'all') list = list.filter(s => s.lang === lang);
   return list;
 }
@@ -263,9 +285,77 @@ function renderSearch() {
   markPlaying();
 }
 
-const trackRow = (t, s, showSeries) => `<button class="row" data-play="${esc(s.id)}|${esc(t.id)}" data-tid="${esc(t.id)}">
+const trackRow = (t, s, showSeries) => `<div class="trk"><button class="row" data-play="${esc(s.id)}|${esc(t.id)}" data-tid="${esc(t.id)}">
   <span class="num">${t.n ? String(t.n).padStart(2, '0') : '–'}</span>
-  <span class="meta"><b>${esc(t.title)}</b><small>${showSeries ? esc(s.title) + ' · ' : ''}${t.d ? fmt(t.d) : ''}</small></span></button>`;
+  <span class="meta"><b>${esc(t.title)}</b><small>${showSeries ? esc(s.title) + ' · ' : ''}${t.d ? fmt(t.d) : ''}</small></span></button>${dlLink(t, s)}</div>`;
+
+// ---------- downloads ----------
+// Preferred: fetch the MP3, show progress, save it under a readable name.
+// If oshoworld.com doesn't allow cross-site reads (CORS), the link itself opens the MP3 instead,
+// and the browser's own Save / "Save to Files" takes over.
+const DL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3zM5 18h14v2H5z"/></svg>';
+const OK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
+const fileName = (t, s) => (s.title === t.title || t.title.startsWith(s.title) ? t.title : `${s.title} - ${t.title}`)
+  .replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.mp3';
+const dls = new Map();           // track id -> {ctl, pct} while downloading, {done:true} after
+let corsBlocked = false;
+const dlState = id => { const d = dls.get(id); return !d ? ['', DL_ICON] : d.done ? ['done', OK_ICON] : ['busy', (d.pct ? d.pct + '%' : '…')]; };
+const dlLink = (t, s) => { const [cls, inner] = dlState(t.id);
+  return `<a class="dl ${cls}" href="${esc(t.url)}" download="${esc(fileName(t, s))}" target="_blank" rel="noopener" data-dl="${esc(s.id)}|${esc(t.id)}" aria-label="Download ${esc(t.title)}" title="Download">${inner}</a>`; };
+function paintDl(id) {
+  const [cls, inner] = dlState(id);
+  document.querySelectorAll('[data-dl]').forEach(el => {
+    if (el.dataset.dl.split('|')[1] !== id) return;
+    el.classList.remove('busy', 'done'); if (cls) el.classList.add(cls);
+    el.innerHTML = inner;
+  });
+}
+let toastTimer;
+function toast(html, ms = 9000) {
+  const el = $('toast'); el.innerHTML = html; el.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, ms);
+}
+const blockedHelp = url => `This browser can't save files from oshoworld.com directly. <a href="${esc(url)}" target="_blank" rel="noopener">Open the MP3</a>, then on iPhone tap Share → Save to Files; on a computer use the player's ⋮ menu → Download, or right-click → Save as.`;
+
+async function startDownload(e, key) {
+  const [sid, tid] = key.split('|'); const s = byId.get(sid); const t = s?.tracks.find(x => x.id === tid);
+  if (!t) return;
+  if (corsBlocked) { toast(blockedHelp(t.url)); return; }   // let the link open the MP3 itself
+  e.preventDefault();
+  const cur = dls.get(tid);
+  if (cur && !cur.done) { cur.ctl.abort(); return; }          // tap again to cancel
+  const ctl = new AbortController(); dls.set(tid, {ctl, pct: 0}); paintDl(tid);
+  try {
+    const r = await fetch(t.url, {signal: ctl.signal});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    let blob;
+    const total = Number(r.headers.get('content-length')) || 0;
+    if (r.body && r.body.getReader) {
+      const reader = r.body.getReader(), chunks = []; let got = 0;
+      for (;;) {
+        const {done, value} = await reader.read(); if (done) break;
+        chunks.push(value); got += value.length;
+        const pct = total ? Math.min(99, Math.floor(got / total * 100)) : 0;
+        const d = dls.get(tid); if (d && pct !== d.pct) { d.pct = pct; paintDl(tid); }
+      }
+      blob = new Blob(chunks, {type: 'audio/mpeg'});
+    } else blob = await r.blob();
+    dls.set(tid, {done: true}); paintDl(tid);
+    saveBlob(blob, fileName(t, s));
+  } catch (err) {
+    dls.delete(tid); paintDl(tid);
+    if (err.name === 'AbortError') { toast('Download cancelled.', 3000); return; }
+    if (err instanceof TypeError) { corsBlocked = true; toast(blockedHelp(t.url), 15000); return; }
+    toast(`Download failed (${esc(err.message)}). Check your connection and try again.`);
+  }
+}
+function saveBlob(blob, name) {
+  const u = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = u; a.download = name; a.hidden = true;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast(`Downloaded “${esc(name)}”. On iPhone it's in Files → Downloads. <a href="${u}" download="${esc(name)}">Save again</a>`, 12000);
+  setTimeout(() => URL.revokeObjectURL(u), 5 * 60000);
+}
 
 function renderSeries(s) {
   const total = s.tracks.reduce((a, t) => a + t.d, 0);
@@ -280,6 +370,7 @@ function renderSeries(s) {
 }
 
 $('main').onclick = e => {
+  const db = e.target.closest('[data-dl]'); if (db) return startDownload(e, db.dataset.dl);
   const sb = e.target.closest('[data-series]'); if (sb) return go('series-' + sb.dataset.series);
   const pb = e.target.closest('[data-play]');
   if (pb) { const [sid, tid] = pb.dataset.play.split('|'); const s = byId.get(sid); const i = s.tracks.findIndex(t => t.id === tid); playQueue(s, Math.max(0, i)); }
@@ -303,6 +394,7 @@ function loadTrack(i) {
   $('nowTitle').textContent = t.title; $('nowSeries').textContent = qs.title;
   $('nowArt').outerHTML = spine(qs, 'spine" id="nowArt');
   $('prev').disabled = false; $('next').disabled = qi + 1 >= queue.length;
+  const dn = $('dlNow'); dn.href = t.url; dn.download = fileName(t, qs); dn.dataset.dl = qs.id + '|' + t.id; paintDl(t.id);
   mediaSession(); markPlaying();
 }
 function markPlaying() {
@@ -318,6 +410,7 @@ const skip = d => { audio.currentTime = Math.min(Math.max(0, audio.currentTime +
 const prev = () => { if (audio.currentTime > 5 || qi === 0) audio.currentTime = 0; else loadTrack(qi - 1); };
 const next = () => loadTrack(qi + 1);
 
+$('dlNow').onclick = e => { if ($('dlNow').dataset.dl) startDownload(e, $('dlNow').dataset.dl); else e.preventDefault(); };
 $('play').onclick = () => playing() ? audio.pause() : audio.play().catch(() => {});
 $('back15').onclick = () => skip(-15); $('fwd30').onclick = () => skip(30);
 $('prev').onclick = prev; $('next').onclick = next;

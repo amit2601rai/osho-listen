@@ -55,7 +55,7 @@ final class Library {
 
     func series(in master: Master) -> [Series] {
         master.seriesIDs.compactMap { seriesByID[$0] }
-            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+            .sorted { $0.title.naturallyPrecedes($1.title) }
     }
 
     func cachedTracks(for series: Series) -> [Track]? { trackCache[series.id] }
@@ -79,10 +79,10 @@ final class Library {
             let list = response.series
                 .map { s -> Series in var s = s; s.language = language; return s }
                 .filter { seen.insert($0.id).inserted }
-                .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+                .sorted { $0.title.naturallyPrecedes($1.title) }
             for s in list { seriesByID[s.id] = s }
             let masters = response.masters
-                .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+                .sorted { $0.title.naturallyPrecedes($1.title) }
             catalogs[language] = LanguageCatalog(series: list, masters: masters)
             statuses[language] = list.isEmpty ? .failed("The catalog came back empty.") : .loaded
         } catch {
@@ -104,7 +104,7 @@ final class Library {
                 t.seriesID = series.id
                 return t
             }
-            .sorted { ($0.number, $0.title) < ($1.number, $1.title) }
+            .naturallyOrdered()
         trackCache[series.id] = tracks
         return tracks
     }
@@ -162,7 +162,7 @@ final class Library {
             .sorted { a, b in
                 let ap = a.title.searchKey.hasPrefix(joined), bp = b.title.searchKey.hasPrefix(joined)
                 if ap != bp { return ap }
-                return a.title.localizedStandardCompare(b.title) == .orderedAscending
+                return a.title.naturallyPrecedes(b.title)
             }
 
         var hits: [IndexedTrack] = []

@@ -47,13 +47,16 @@ struct SearchView: View {
                 if scope != .series && !results.tracks.isEmpty {
                     Section("Discourses (\(results.tracks.count)\(results.tracks.count >= 150 ? "+" : ""))") {
                         ForEach(results.tracks) { hit in
-                            Button { play(hit) } label: {
-                                TrackRow(track: hit.track,
-                                         subtitle: hit.series.title,
-                                         isCurrent: player.current?.id == hit.track.id,
-                                         isPlaying: player.isPlaying)
+                            HStack(spacing: 4) {
+                                Button { play(hit) } label: {
+                                    TrackRow(track: hit.track,
+                                             subtitle: hit.series.title,
+                                             isCurrent: player.current?.id == hit.track.id,
+                                             isPlaying: player.isPlaying)
+                                }
+                                .buttonStyle(.plain)
+                                DownloadButton(track: hit.track, series: hit.series)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }

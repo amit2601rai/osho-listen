@@ -36,6 +36,8 @@ final class Player {
     @ObservationIgnored private var endObserver: NSObjectProtocol?
     @ObservationIgnored private var sleepTask: Task<Void, Never>?
     @ObservationIgnored private var artwork: MPMediaItemArtwork?
+    /// Lets the app play a downloaded copy instead of streaming (set up in RootView).
+    @ObservationIgnored var resolveURL: (Track, Series?) -> URL? = { track, _ in track.audioURL }
 
     init() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio,
@@ -141,7 +143,7 @@ final class Player {
     // MARK: Internals
 
     private func load(index: Int, autoplay: Bool) {
-        guard queue.indices.contains(index), let url = queue[index].audioURL else { return }
+        guard queue.indices.contains(index), let url = resolveURL(queue[index], series) else { return }
         currentIndex = index
         currentTime = 0
         duration = queue[index].durationSeconds ?? 0
