@@ -4,12 +4,14 @@ import SwiftUI
 struct OshoListenApp: App {
     @State private var library = Library()
     @State private var player = Player()
+    @State private var downloads = Downloads()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(library)
                 .environment(player)
+                .environment(downloads)
                 .tint(.orange)
         }
     }
@@ -17,6 +19,8 @@ struct OshoListenApp: App {
 
 struct RootView: View {
     @Environment(Library.self) private var library
+    @Environment(Player.self) private var player
+    @Environment(Downloads.self) private var downloads
 
     var body: some View {
         TabView {
@@ -28,7 +32,16 @@ struct RootView: View {
                 .miniPlayerInset()
                 .tabItem { Label("Search", systemImage: "magnifyingglass") }
         }
-        .task { await library.loadAll() }
+        .task {
+            player.resolveURL = { [downloads] track, series in downloads.playableURL(track, in: series) }
+            await library.loadAll()
+        }
+        .alert("Download problem",
+               isPresented: Binding(get: { downloads.lastError != nil }, set: { if !$0 { downloads.clearError() } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(downloads.lastError ?? "")
+        }
     }
 }
 

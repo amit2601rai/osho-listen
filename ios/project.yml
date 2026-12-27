@@ -15,6 +15,8 @@ targets:
       properties:
         CFBundleDisplayName: Osho Listen
         UIBackgroundModes: [audio]          # keep streaming with the screen locked
+        UIFileSharingEnabled: true          # downloads appear in the Files app
+        LSSupportsOpeningDocumentsInPlace: true
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

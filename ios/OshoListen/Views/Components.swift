@@ -97,3 +97,58 @@ struct MasterCard: View {
         .frame(width: 112, alignment: .leading)
     }
 }
+
+/// Download / progress ring (tap to cancel) / downloaded check (long-press to remove).
+struct DownloadButton: View {
+    let track: Track
+    let series: Series
+    @Environment(Downloads.self) private var downloads
+
+    var body: some View {
+        let state = downloads.state(track, in: series)
+        Button {
+            downloads.toggle(track, in: series)
+        } label: {
+            Group {
+                switch state {
+                case .none:
+                    Image(systemName: "arrow.down.circle")
+                        .foregroundStyle(Color.accentColor)
+                case .downloading(let fraction):
+                    ZStack {
+                        Circle().stroke(Color.secondary.opacity(0.3), lineWidth: 3)
+                        Circle()
+                            .trim(from: 0, to: max(0.03, fraction))
+                            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        Image(systemName: "stop.fill").font(.system(size: 8)).foregroundStyle(Color.accentColor)
+                    }
+                    .frame(width: 22, height: 22)
+                case .done:
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                }
+            }
+            .font(.title3)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(accessibilityText(state))
+        .contextMenu {
+            if state == .done {
+                Button("Remove download", systemImage: "trash", role: .destructive) {
+                    downloads.delete(track, in: series)
+                }
+            }
+        }
+    }
+
+    private func accessibilityText(_ state: Downloads.State) -> String {
+        switch state {
+        case .none: return "Download \(track.title)"
+        case .downloading(let f): return "Downloading, \(Int(f * 100)) percent. Tap to cancel"
+        case .done: return "Downloaded. Touch and hold to remove"
+        }
+    }
+}

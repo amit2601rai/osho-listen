@@ -10,8 +10,8 @@ Two clients for the same catalog:
 ## iOS app
 
 A SwiftUI app that browses, searches and streams every audio discourse on oshoworld.com
-(about 2,500 English and 3,150 Hindi). Nothing is downloaded or saved. The catalog is
-fetched when the app launches, and each MP3 streams on demand.
+(about 2,500 English and 3,150 Hindi). The catalog is fetched when the app launches, and each
+MP3 streams on demand. Nothing is saved unless you tap a download button.
 
 ### Run it on your iPhone (about 5 minutes, needs a Mac with Xcode 15 or later)
 
@@ -27,6 +27,9 @@ cd ios && xcodegen generate && open OshoListen.xcodeproj
 3. Drag the `OshoListen/` source folder (the one with the `.swift` files) into the project navigator and tick "Copy items if needed".
 4. Go to Target → General and set Minimum Deployments to iOS 17.0.
 5. Go to Target → Signing & Capabilities → + Capability → **Background Modes** and tick **Audio, AirPlay, and Picture in Picture**.
+6. Go to Target → Info and add two keys, both set to YES, so downloads show up in the Files app:
+   **Application supports iTunes file sharing** (`UIFileSharingEnabled`) and
+   **Supports opening documents in place** (`LSSupportsOpeningDocumentsInPlace`).
 
 Then plug in the iPhone, pick it as the run destination, choose your Apple ID team under
 Signing, and press ⌘R. A free Apple ID works, but the app expires after 7 days and you
@@ -38,6 +41,11 @@ use TestFlight.
 - **Browse**: English / हिन्दी switch, a "Masters & Traditions" shelf (Buddha, Zen, Kabir, Jesus, Sufis…), and every series A–Z.
 - **Series page**: all discourses in order with durations, a filter box, and tap-to-play. The rest of the series queues up automatically.
 - **Search tab**: searches series, masters and individual discourse titles across both languages. Discourse titles become searchable after a one-time background pass on each launch (progress bar shown).
+- **Downloads**: a ⤓ button on every discourse, in series pages, search results and the full player.
+  It shows a progress ring while downloading; tap the ring to cancel. A series page also has
+  **Download all**. Files land in Files → On My iPhone → Osho Listen → *series name*, and the
+  player uses a downloaded copy automatically, so those discourses play offline. To remove one,
+  touch and hold its ✓.
 - **Player**: mini bar above the tabs, a full player sheet, ±15/30 s skips, 0.75–2× speed, a sleep timer (15–90 min or end of discourse), and "Up next".
 - **System integration**: lock-screen and Control Center controls, scrubbing, headphone and CarPlay buttons, and background playback.
 
@@ -93,6 +101,7 @@ paths may already be percent-encoded (`Hindi%20Audio`) or contain raw spaces, so
 | `OshoAPI.swift` | HTTP client with retries and URL building; caching off, so nothing is stored |
 | `Library.swift` | In-memory catalog, per-series track cache, search index |
 | `Player.swift` | AVPlayer queue, background audio, Now Playing, remote commands, sleep timer |
+| `Downloads.swift` | Opt-in downloads with progress, stored in Documents for the Files app; offline playback |
 | `Views/*` | Browse, Master, Series, Search, mini and full player |
 
 ## Caveats
@@ -120,10 +129,18 @@ The page has no build step and no dependencies; it runs in any browser.
   snapshot alone.
 - **Lock screen:** the Media Session API supplies the title and series, and handles
   play/pause, skip ±15/30 s, next/previous and scrubbing.
+- **Downloads:** every discourse row, and the player bar, has a ⤓ button. The page first tries
+  to fetch the MP3 itself, showing progress on the button (tap again to cancel), and saves it
+  as "*Series* - *Discourse*.mp3". On iPhone it goes to Files → Downloads. That only works if
+  oshoworld.com allows other sites to read its files (CORS). If it doesn't, the page says so
+  and the button opens the MP3 instead: on iPhone tap Share → Save to Files, on a computer
+  use the player's ⋮ menu → Download. Browsers block saving many files at once, so the web
+  version has no "Download all"; the iOS app does.
 - **Hosting:** served by GitHub Pages from this repo's root (Settings → Pages → branch `main`, folder `/ (root)`). In Safari, choose Share → Add to Home Screen to open it full-screen.
 
 ## Credits and rights
 
 All discourses are © their rights holders. This project only links to and streams audio
-that oshoworld.com hosts publicly. It copies or rehosts no audio. The catalog snapshot
+that oshoworld.com hosts publicly, and offers it for download for personal listening, as
+oshoworld.com itself does. It rehosts no audio. The catalog snapshot
 comes from [nirmalveer/osho](https://github.com/nirmalveer/osho).

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct MiniPlayerInset: ViewModifier {
     @Environment(Player.self) private var player
+    @Environment(Downloads.self) private var downloads
     @State private var showNowPlaying = false
 
     func body(content: Content) -> some View {
@@ -19,6 +20,7 @@ struct MiniPlayerInset: ViewModifier {
             .sheet(isPresented: $showNowPlaying) {
                 NowPlayingView()
                     .environment(player)
+                    .environment(downloads)
                     .presentationDragIndicator(.visible)
             }
     }
@@ -180,6 +182,11 @@ struct NowPlayingView: View {
             }
 
             Spacer()
+
+            if let track = player.current, let series = player.series {
+                DownloadButton(track: track, series: series)
+                Spacer()
+            }
 
             Menu {
                 Button("Off") { player.setSleepTimer(minutes: nil) }
